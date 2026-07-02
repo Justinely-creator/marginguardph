@@ -139,7 +139,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     } = await supabase.auth.getSession()
 
     if (!session?.access_token) {
-      throw new Error('Kailangan munang mag-login.')
+      throw new Error('Please log in first.')
     }
 
     await submitGcashPaymentAction({
