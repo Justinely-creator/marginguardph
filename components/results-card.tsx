@@ -57,11 +57,11 @@ export function ResultsCard({
 
   const getStatusLabel = (margin: number) => {
     if (margin >= 20) {
-      return 'Magandang Tubo ✓'
+      return 'Healthy Profit ✓'
     } else if (margin >= 10) {
-      return 'Payat ang Tubo'
+      return 'Thin Margin'
     } else {
-      return 'May Pagkawalan'
+      return 'At a Loss'
     }
   }
 
@@ -86,7 +86,7 @@ export function ResultsCard({
         {/* Net Profit */}
         <div className="pt-2">
           <p className={`text-xs font-medium mb-2 ${colors.text} opacity-80`}>
-            Netong Tubo (Net Profit)
+            Net Profit
           </p>
           <p className={`text-5xl font-black tracking-tight ${colors.value}`}>
             {formatPhpCurrency(result.netProfit)}
@@ -105,7 +105,7 @@ export function ResultsCard({
           </div>
           <div>
             <p className={`text-xs font-bold mb-2 ${colors.text} opacity-80`}>
-              Kabuuang Bayad
+              Total Fees
             </p>
             <p className={`text-2xl font-bold ${colors.value}`}>
               {formatPhpCurrency(result.totalFees)}
