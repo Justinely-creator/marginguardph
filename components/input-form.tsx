@@ -96,7 +96,7 @@ export function InputForm({
       {/* Item Name */}
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground">
-          Pangalan ng Produkto
+          Product Name
         </label>
         <input
           type="text"
@@ -107,10 +107,10 @@ export function InputForm({
         />
       </div>
 
-      {/* Kategorya */}
+      {/* Category */}
       <div className="space-y-2">
         <label htmlFor="input-form-category" className="text-sm font-bold text-foreground">
-          Kategorya
+          Category
         </label>
         <select
           id="input-form-category"
@@ -127,7 +127,7 @@ export function InputForm({
       {/* Cost Price */}
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground">
-          Presyong Gastos (PHP)
+          Cost Price (PHP)
         </label>
         <div className="relative flex items-center">
           <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
@@ -146,7 +146,7 @@ export function InputForm({
       {/* Selling Price */}
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground">
-          Presyong Benta (PHP)
+          Selling Price (PHP)
         </label>
         <div className="relative flex items-center">
           <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
@@ -165,8 +165,8 @@ export function InputForm({
       {/* Seller-Funded Voucher */}
       <div className="space-y-2">
         <label className="text-sm font-bold text-foreground">
-          Seller-Funded Voucher / Discount (₱)
-          <span className="ml-2 text-xs font-normal text-muted-foreground">(opsyonal)</span>
+          Seller Voucher / Discount (₱)
+          <span className="ml-2 text-xs font-normal text-muted-foreground">(optional)</span>
         </label>
         <div className="relative flex items-center">
           <span className="absolute left-0 text-lg font-bold text-amber-500">₱</span>
@@ -180,7 +180,7 @@ export function InputForm({
             step="0.01"
           />
         </div>
-        <p className="text-xs text-muted-foreground">Direktang ibabawas sa iyong net payout</p>
+        <p className="text-xs text-muted-foreground">Deducted directly from your net payout</p>
       </div>
 
       {/* Collapsible Accordion for Advanced Options */}
