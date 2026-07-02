@@ -182,7 +182,7 @@ export function SettingsModal({ fees, isCustomized, onSave, onReset }: SettingsM
                   Platform Fee Settings
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  I-customize ang mga bayarin ayon sa iyong platform account tier.
+                  Customize fees based on your platform account tier.
                 </p>
               </div>
               <button
@@ -262,7 +262,7 @@ export function SettingsModal({ fees, isCustomized, onSave, onReset }: SettingsM
                     label="BIR Withholding Tax"
                     value={cf.birTaxPercent}
                     unit="%"
-                    hint="Ang epektibong bawas ay 0.5% (1% tax sa kalahati ng gross remittance) kapag naka-toggle ang BIR."
+                    hint="Effective deduction is 0.5% (1% tax on half of gross remittance) when BIR is toggled on."
                     onChange={(v) => handleScalarChange(activePlatform, 'birTaxPercent', v)}
                   />
                 </div>
@@ -358,21 +358,21 @@ export function SettingsModal({ fees, isCustomized, onSave, onReset }: SettingsM
                 className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-muted-foreground hover:text-destructive transition-colors font-medium py-1.5 sm:py-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                I-reset sa Default
+                Reset to Defaults
               </button>
               <div className="flex gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => setIsOpen(false)}
                   className="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-muted-foreground hover:bg-muted/60 transition-colors border border-border sm:border-transparent"
                 >
-                  Kanselahin
+                  Cancel
                 </button>
                 <button
                   onClick={handleSave}
                   className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  I-save ang Pagbabago
+                  Save Changes
                 </button>
               </div>
             </div>

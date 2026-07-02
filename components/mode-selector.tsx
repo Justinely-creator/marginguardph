@@ -21,14 +21,14 @@ export function ModeSelector({ mode, onModeChange }: ModeSelectorProps) {
           aria-label="Single Item"
           className="rounded-md px-4 py-2 text-sm font-semibold data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
         >
-          Isang Produkto
+          Single
         </ToggleGroupItem>
         <ToggleGroupItem
           value="bulk"
           aria-label="Bulk CSV"
           className="rounded-md px-4 py-2 text-sm font-semibold data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
         >
-          Maramihan (CSV Bulk)
+          Bulk (CSV)
         </ToggleGroupItem>
       </ToggleGroup>
     </div>
