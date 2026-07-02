@@ -12,7 +12,7 @@ interface SubmitPaymentInput {
 export async function submitGcashPaymentAction({ refNum, accessToken }: SubmitPaymentInput) {
   const cleanedRef = refNum.trim()
   if (!REF_PATTERN.test(cleanedRef)) {
-    throw new Error('Kailangang 13-digit ang reference number.')
+    throw new Error('Reference number must be 13 digits.')
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -30,7 +30,7 @@ export async function submitGcashPaymentAction({ refNum, accessToken }: SubmitPa
   } = await authClient.auth.getUser(accessToken)
 
   if (authError || !user) {
-    throw new Error('Hindi ma-validate ang session. Mag-login ulit.')
+    throw new Error('Could not validate session. Please log in again.')
   }
 
   const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {

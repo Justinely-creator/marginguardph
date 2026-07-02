@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { InputForm } from './input-form'
 import { ResultsCard } from './results-card'
 import { PlatformSummaryGrid } from './platform-summary-grid'
@@ -112,26 +112,20 @@ export default function Calculator() {
   }
 
   const handleModeChange = (nextMode: 'single' | 'bulk') => {
-    if (nextMode === 'single') {
-      setMode('single')
+    setMode(nextMode)
+
+    if (nextMode === 'single' || subscriptionLoading) {
       return
     }
 
-    if (subscriptionLoading) {
-      return
-    }
     if (!user) {
-      openAccessGate()
+      setAuthModalOpen(true)
       return
     }
 
     if (!isPremium) {
-      setMode('bulk')
       setPremiumModalOpen(true)
-      return
     }
-
-    setMode('bulk')
   }
 
   const handleFileUpload = async (file: File) => {
@@ -147,12 +141,6 @@ export default function Calculator() {
       console.error('Failed to parse XLSX', error)
     }
   }
-
-  useEffect(() => {
-    if (mode === 'bulk' && !subscriptionLoading && !user) {
-      setMode('single')
-    }
-  }, [mode, subscriptionLoading, user])
 
   const handleItemCategoryChange = (index: number, newCategory: CategoryType) => {
     setBulkItems(prev => prev.map((item, i) =>
@@ -193,7 +181,7 @@ export default function Calculator() {
               </span>
             </div>
             <p className="text-base text-foreground font-medium">
-              Alamin ang tunay mong kita bago mag-lista.
+              Know your true profit before you list.
             </p>
           </div>
         </div>
@@ -252,7 +240,7 @@ export default function Calculator() {
                   ) : (
                     <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-sm h-full flex items-center justify-center">
                       <p className="text-sm text-muted-foreground font-medium">
-                        Magpasok ng presyo para makita ang tubo
+                        Enter a price to see your profit
                       </p>
                     </div>
                   )}
@@ -267,28 +255,28 @@ export default function Calculator() {
                     <div className="flex items-center gap-3 p-4 mb-4 rounded-xl bg-red-950/60 border border-red-500/50 text-red-400">
                       <AlertTriangle className="w-5 h-5 flex-shrink-0" />
                       <p className="text-sm font-semibold">
-                        Babala: Ang iyong produkto ay naglulugi! Baguhin ang presyo o bawasan ang mga gastos.
+                        Warning: This product is selling at a loss. Adjust the price or reduce costs.
                       </p>
                     </div>
                   )}
 
                   <div className={`rounded-xl bg-card p-6 ${getPlatformBreakdownGlow(platform)}`}>
                     <h2 className="text-lg font-semibold text-foreground mb-5">
-                      Detalyadong Breakdown para sa {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                      Detailed Breakdown — {platform.charAt(0).toUpperCase() + platform.slice(1)}
                     </h2>
                     <div className="space-y-3.5">
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-medium text-foreground">Presyong Benta</span>
+                        <span className="text-sm font-medium text-foreground">Selling Price</span>
                         <span className="text-sm font-bold text-emerald-500">+{formatPhpCurrency(result.sellingPrice)}</span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-medium text-foreground">Presyong Gastos</span>
+                        <span className="text-sm font-medium text-foreground">Cost Price</span>
                         <span className="text-sm font-bold text-foreground">-{formatPhpCurrency(result.costPrice)}</span>
                       </div>
 
                       <div className="border-t border-border pt-3.5">
                         <div className="flex justify-between items-center mb-3">
-                          <span className="text-sm font-semibold text-foreground">Kabuuang Platform Fees</span>
+                          <span className="text-sm font-semibold text-foreground">Total Platform Fees</span>
                           <span className="text-sm font-bold text-foreground">-{formatPhpCurrency(result.totalFees)}</span>
                         </div>
                         <div className="space-y-2 pl-4 border-l-2 border-border">
@@ -338,7 +326,7 @@ export default function Calculator() {
                       )}
 
                       <div className={`border-t border-border pt-4 flex justify-between items-center ${result.isPanicking ? 'bg-red-950/30 -mx-2 px-2 rounded-lg' : ''}`}>
-                        <span className="text-base font-bold text-foreground">Netong Tubo</span>
+                        <span className="text-base font-bold text-foreground">Net Profit</span>
                         <span className={`text-3xl font-black ${result.isPanicking ? 'text-red-500' : 'text-primary'}`}>
                           {formatPhpCurrency(result.netProfit)}
                         </span>
@@ -353,13 +341,13 @@ export default function Calculator() {
               {!user && (
                 <div className="rounded-xl border border-primary/40 bg-primary/5 p-5 text-center">
                   <p className="text-sm font-semibold text-foreground">
-                    Kailangan munang mag-login o gumawa ng account para ma-access ang Maramihan (CSV Bulk).
+                    Log in or create an account to access Bulk (CSV).
                   </p>
                   <button
                     onClick={() => setAuthModalOpen(true)}
                     className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
                   >
-                    Mag-login / Gumawa ng Account
+                    Log In / Sign Up
                   </button>
                 </div>
               )}
@@ -367,13 +355,13 @@ export default function Calculator() {
               {user && !isPremium && (
                 <div className="rounded-xl border border-primary/40 bg-primary/5 p-5 text-center">
                   <p className="text-sm font-semibold text-foreground">
-                    Premium feature ang Maramihan (CSV Bulk). Isang Produkto ay mananatiling 100% libre.
+                    Bulk (CSV) is a premium feature. Single Item stays 100% free.
                   </p>
                   <button
                     onClick={() => setPremiumModalOpen(true)}
                     className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
                   >
-                    I-unlock ang Premium
+                    Unlock Premium
                   </button>
                 </div>
               )}
@@ -520,7 +508,7 @@ export default function Calculator() {
       <div className="px-4 py-6 sm:px-6 md:px-8 border-t border-border">
         <div className="mx-auto w-full max-w-7xl text-center">
           <p className="text-xs text-muted-foreground font-medium">
-            Para sa mga Filipino online sellers • Accurate platform fees
+            Built for Filipino online sellers • Accurate platform fees
           </p>
         </div>
       </div>
