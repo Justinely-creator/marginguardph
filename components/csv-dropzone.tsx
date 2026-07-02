@@ -63,10 +63,10 @@ export function CsvDropzone({ onFileSelected }: XlsxDropzoneProps) {
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground mb-1">
-              I-drag ang iyong inventory Excel file dito, o mag-browse
+              Drag your inventory Excel file here, or browse
             </p>
             <p className="text-xs text-muted-foreground">
-              Tinatanggap: <span className="font-medium text-foreground">.xlsx</span> files
+              Accepts: <span className="font-medium text-foreground">.xlsx</span> files
             </p>
           </div>
           <label>
@@ -77,7 +77,7 @@ export function CsvDropzone({ onFileSelected }: XlsxDropzoneProps) {
               className="hidden"
             />
             <span className="inline-block mt-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold cursor-pointer hover:bg-primary/90 transition-colors">
-              Pumili ng File
+              Choose File
             </span>
           </label>
         </div>
@@ -90,10 +90,9 @@ export function CsvDropzone({ onFileSelected }: XlsxDropzoneProps) {
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground underline transition-colors"
         >
           <FileSpreadsheet className="w-3.5 h-3.5" />
-          I-download ang Excel Template (.xlsx)
+          Download Excel Template (.xlsx)
         </a>
       </div>
     </div>
   )
 }
-

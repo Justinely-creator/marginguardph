@@ -109,12 +109,12 @@ export function BulkResultsTable({
     matrixSheet.views = [{ showGridLines: true }]
 
     matrixSheet.columns = [
-      { header: 'Produkto', key: 'name', width: 25 },
-      { header: 'Kategorya', key: 'category', width: 22 },
-      { header: 'Dami', key: 'quantity', width: 12 },
+      { header: 'Product', key: 'name', width: 25 },
+      { header: 'Category', key: 'category', width: 22 },
+      { header: 'Quantity', key: 'quantity', width: 12 },
       { header: 'Comm %', key: 'comm_pct', width: 12 },
-      { header: 'Gastos', key: 'cost', width: 15 },
-      { header: 'Benta', key: 'sell', width: 15 },
+      { header: 'Cost Price', key: 'cost', width: 15 },
+      { header: 'Selling Price', key: 'sell', width: 15 },
       { header: 'Fees (Total)', key: 'fees', width: 15 },
       { header: 'Net Profit', key: 'profit', width: 15 },
       { header: 'Margin', key: 'margin', width: 12 },
@@ -196,7 +196,7 @@ export function BulkResultsTable({
     <div className="space-y-4">
       <div className="flex justify-between items-center flex-wrap gap-4">
         <h3 className="text-lg font-semibold text-foreground">
-          Resulta ng {items.length} Produkto
+          Results for {items.length} Products
         </h3>
         <div className="flex items-center gap-2">
           <button
@@ -204,14 +204,14 @@ export function BulkResultsTable({
             className="flex items-center gap-2 text-sm text-primary hover:bg-primary/10 px-3 py-1.5 rounded-md transition-colors font-medium border border-primary/20"
           >
             <Download className="w-4 h-4" />
-            <span>I-export (Excel)</span>
+            <span>Export (Excel)</span>
           </button>
           <button
             onClick={onClear}
             className="flex items-center gap-2 text-sm text-destructive hover:bg-destructive/10 px-3 py-1.5 rounded-md transition-colors font-medium"
           >
             <Trash2 className="w-4 h-4" />
-            <span>I-clear</span>
+            <span>Clear</span>
           </button>
         </div>
       </div>
@@ -240,12 +240,12 @@ export function BulkResultsTable({
           <table className="w-full min-w-[760px] text-left text-xs md:text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-xs uppercase">
               <tr>
-                <th className="px-2 md:px-4 py-3 font-semibold">Produkto</th>
-                <th className="px-2 md:px-4 py-3 font-semibold min-w-[160px] md:min-w-[180px]">Kategorya</th>
-                <th className="px-2 md:px-4 py-3 font-semibold text-right w-16 md:w-20">Dami</th>
+                <th className="px-2 md:px-4 py-3 font-semibold">Product</th>
+                <th className="px-2 md:px-4 py-3 font-semibold min-w-[160px] md:min-w-[180px]">Category</th>
+                <th className="px-2 md:px-4 py-3 font-semibold text-right w-16 md:w-20">Qty</th>
                 <th className="hidden md:table-cell px-2 md:px-4 py-3 font-semibold text-right">Comm %</th>
-                <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[95px] w-24 md:w-32">Gastos</th>
-                <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[95px] w-24 md:w-32">Benta</th>
+                <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[95px] w-24 md:w-32">Cost Price</th>
+                <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[95px] w-24 md:w-32">Selling Price</th>
                 <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[110px]">Fees (Total)</th>
                 <th className="px-2 md:px-4 py-3 font-semibold text-right min-w-[120px]">Net Profit</th>
                 <th className="px-2 md:px-4 py-3 font-semibold text-center">Margin</th>

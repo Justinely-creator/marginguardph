@@ -30,7 +30,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
       if (activeTab === 'login') {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
         if (signInError) throw signInError
-        setSuccess('Naka-login ka na. Pwede mo na i-unlock ang Maramihan.')
+        setSuccess("You're logged in. You can now unlock Bulk (CSV).")
         onClose()
         return
       }
@@ -39,7 +39,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
       if (signUpError) throw signUpError
       setSuccess('Account created. Check your inbox if confirmation is required.')
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'May error sa authentication.'
+      const message = err instanceof Error ? err.message : 'Authentication error.'
       setError(message)
     } finally {
       setSubmitting(false)
@@ -50,9 +50,9 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-bold text-foreground">I-unlock ang Maramihan (CSV Bulk)</h3>
+          <h3 className="text-base font-bold text-foreground">Unlock Bulk (CSV)</h3>
           <button onClick={onClose} className="text-sm text-muted-foreground hover:text-foreground">
-            Isara
+            Close
           </button>
         </div>
 
@@ -63,7 +63,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
               activeTab === 'login' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
             }`}
           >
-            Mag-login
+            Log In
           </button>
           <button
             onClick={() => setActiveTab('signup')}
@@ -71,7 +71,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
               activeTab === 'signup' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
             }`}
           >
-            Gumawa ng Account
+            Sign Up
           </button>
         </div>
 
@@ -97,7 +97,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             disabled={submitting}
             className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
-            {submitting ? 'Nagpoproseso...' : activeTab === 'login' ? 'Mag-login' : 'Gumawa ng Account'}
+            {submitting ? 'Processing...' : activeTab === 'login' ? 'Log In' : 'Sign Up'}
           </button>
         </div>
       </div>

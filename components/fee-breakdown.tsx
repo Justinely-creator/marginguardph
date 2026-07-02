@@ -18,12 +18,12 @@ export function FeeBreakdown({ result, platform, category }: FeeBreakdownProps) 
   const categoryName = categoryLabels[category]
   const feeItems = [
     {
-      label: 'Presyong Benta',
+      label: 'Selling Price',
       amount: result.sellingPrice,
       type: 'income',
     },
     {
-      label: 'Presyong Gastos',
+      label: 'Cost Price',
       amount: -result.costPrice,
       type: 'expense',
     },
@@ -50,14 +50,6 @@ export function FeeBreakdown({ result, platform, category }: FeeBreakdownProps) 
     })
   }
 
-  if (result.fees.serviceCharge > 0) {
-    feeItems.push({
-      label: 'Service Charge',
-      amount: -result.fees.serviceCharge,
-      type: 'expense',
-    })
-  }
-
   if (result.fees.marketing > 0) {
     feeItems.push({
       label: 'Mega Campaign Fee',
@@ -76,7 +68,7 @@ export function FeeBreakdown({ result, platform, category }: FeeBreakdownProps) 
 
   return (
     <div className="space-y-3 rounded-lg bg-muted/60 p-4">
-      <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">Breakdown ng Bayad</p>
+      <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">Fee Breakdown</p>
       <div className="space-y-3">
         {feeItems.map((item, idx) => (
           <div key={idx} className="flex items-center justify-between">
@@ -94,7 +86,7 @@ export function FeeBreakdown({ result, platform, category }: FeeBreakdownProps) 
         ))}
       </div>
       <div className="border-t border-border/50 pt-3 mt-3 flex items-center justify-between">
-        <span className="text-sm font-bold text-foreground">Netong Tubo</span>
+        <span className="text-sm font-bold text-foreground">Net Profit</span>
         <span className="text-2xl font-black text-primary">₱{result.netProfit.toFixed(2)}</span>
       </div>
     </div>

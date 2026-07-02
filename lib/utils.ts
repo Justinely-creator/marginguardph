@@ -59,11 +59,11 @@ export function parseXLSX(file: File): Promise<ParsedCsvItem[]> {
         rows.forEach((row) => {
           // Accept both Tagalog and English column headers
           const rawItemName =
-            row['Pangalan ng Produkto'] ?? row['Pangalan'] ?? row['Item Name'] ?? ''
+            row['Pangalan ng Produkto'] ?? row['Pangalan'] ?? row['Item Name'] ?? row['Product'] ?? ''
           const rawCostPrice =
-            row['Presyong Gastos (PHP)'] ?? row['Gastos'] ?? row['Cost Price (PHP)'] ?? 0
+            row['Presyong Gastos (PHP)'] ?? row['Gastos'] ?? row['Cost Price (PHP)'] ?? row['Cost Price'] ?? 0
           const rawSellingPrice =
-            row['Presyong Benta (PHP)'] ?? row['Benta'] ?? row['Selling Price (PHP)'] ?? 0
+            row['Presyong Benta (PHP)'] ?? row['Benta'] ?? row['Selling Price (PHP)'] ?? row['Selling Price'] ?? 0
           const rawCategory =
             row['Kategorya'] ?? row['Category'] ?? ''
           const rawQuantity =
