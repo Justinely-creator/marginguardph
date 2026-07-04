@@ -262,7 +262,7 @@ export function SettingsModal({ fees, isCustomized, onSave, onReset }: SettingsM
                     label="BIR Withholding Tax"
                     value={cf.birTaxPercent}
                     unit="%"
-                    hint="Ang epektibong bawas ay 0.5% (1% tax sa kalahati ng gross remittance) kapag naka-toggle ang BIR."
+                    hint="Ang epektibong bawas ay 0.5% na kinukwenta direktang mula sa Gross Selling Price bago ibawas ang platform fees."
                     onChange={(v) => handleScalarChange(activePlatform, 'birTaxPercent', v)}
                   />
                 </div>
@@ -305,13 +305,13 @@ export function SettingsModal({ fees, isCustomized, onSave, onReset }: SettingsM
                 <section>
                   <h3 className="text-xs font-bold text-foreground uppercase tracking-widest mb-3 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-orange-500" />
-                    Shopee Stacking Discount
+                    FSS + CCB Stacking Discount
                   </h3>
                   <FeeInput
-                    label="MDV + Live Xtra Stack Discount"
+                    label="FSS + CCB Stack Discount"
                     value={cf.stackedProgramDiscount}
                     unit="%"
-                    hint="Fee discount applied to the secondary program when MDV + Live Xtra are both active"
+                    hint="Fee discount applied to the secondary program when FSS + CCB are both active"
                     onChange={(v) => handleScalarChange(activePlatform, 'stackedProgramDiscount', v)}
                   />
                 </section>

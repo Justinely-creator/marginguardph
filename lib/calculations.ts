@@ -2,6 +2,8 @@ import { platformFees, type PlatformType, type CategoryType, type PlatformFeeCon
 
 export { type PlatformType, type CategoryType, type PlatformFeeConfig }
 
+export type SellerTierType = 'marketplace' | 'preferred' | 'mall'
+
 // ─── Result ───────────────────────────────────────────────────────────────────
 
 export interface CalculationResult {
@@ -16,36 +18,56 @@ export interface CalculationResult {
     commission: number
     shipping: number
     paymentProcessing: number
+    bnplSurcharge: number
     fixedOrderFee: number
     marketing: number
+    edlpDeduction: number
+    coinsDeduction: number
     birTax: number
     voucherDeduction: number
+    externalCost: number
+    tiktokOrderProcessingFee?: number
+    tiktokSellerGrowthFee?: number
+    lazadaOrderProcessingFee?: number
   }
 }
 
 // ─── Options ──────────────────────────────────────────────────────────────────
 
 export interface CalculationOptions {
-  // Global
+  quantity: number
+  sellerTier: SellerTierType
+  usesPayLater: boolean
   isSpikeDaySale: boolean
   isBirTaxApplicable: boolean
   sellerVoucher: number
-  // Shopee-specific
-  hasMdvCampaign: boolean
-  hasLiveXtra: boolean
-  // Lazada-specific
+  externalCost: number
+  exceeds50Orders: boolean
+  
+  hasFss: boolean
+  hasCcb: boolean
+  
   isLazadaSpa: boolean
-  // TikTok-specific
+  hasEdlp: boolean
+  hasCoinsProgram: boolean
+  
   isBxpSeller: boolean
 }
 
 export const DEFAULT_OPTIONS: CalculationOptions = {
+  quantity: 1,
+  sellerTier: 'marketplace',
+  usesPayLater: false,
   isSpikeDaySale: false,
   isBirTaxApplicable: false,
   sellerVoucher: 0,
-  hasMdvCampaign: false,
-  hasLiveXtra: false,
+  externalCost: 0,
+  exceeds50Orders: true,
+  hasFss: false,
+  hasCcb: false,
   isLazadaSpa: false,
+  hasEdlp: false,
+  hasCoinsProgram: false,
   isBxpSeller: false,
 }
 
@@ -53,8 +75,8 @@ export const DEFAULT_OPTIONS: CalculationOptions = {
 
 export function calculateProfit(
   platform: PlatformType,
-  costPrice: number,
-  sellingPrice: number,
+  unitCostPrice: number,
+  unitSellingPrice: number,
   options: CalculationOptions = DEFAULT_OPTIONS,
   category: CategoryType = 'fashion',
   overrideFees?: Record<PlatformType, PlatformFeeConfig>
@@ -62,11 +84,18 @@ export function calculateProfit(
   const feesSource = overrideFees ?? platformFees
   const config = feesSource[platform]
 
-  // ── Safety: seller voucher NaN guard ────────────────────────────────
-  const voucherDeduction = Math.max(0, Number(options.sellerVoucher) || 0)
+  const qty = Math.max(1, options.quantity || 1)
+  const totalSellingPrice = unitSellingPrice * qty
+  const totalCostPrice = unitCostPrice * qty
+  
+  const voucherDeduction = Math.max(0, Number(options.sellerVoucher) || 0) * qty
+  const externalCost = Math.max(0, Number(options.externalCost) || 0) * qty
 
   // ── Commission ───────────────────────────────────────────────────────
   let commissionPercent = config.categoryCommission[category]
+  if (options.sellerTier === 'mall' && config.mallCategoryCommission) {
+    commissionPercent = config.mallCategoryCommission[category] ?? commissionPercent
+  }
 
   // TikTok BXP rebate: subtract before applying
   if (platform === 'tiktok' && options.isBxpSeller && config.tiktokBxpRebatePercent) {
@@ -77,76 +106,116 @@ export function calculateProfit(
   if (platform === 'lazada' && options.isLazadaSpa) {
     // Lazada SPA (Promo+): override with flat 4.0% service fee
     commissionPercent = 4.0
-    commissionFee = sellingPrice * (commissionPercent / 100)
+    commissionFee = totalSellingPrice * (commissionPercent / 100)
   } else {
-    commissionFee = sellingPrice * (commissionPercent / 100)
+    commissionFee = totalSellingPrice * (commissionPercent / 100)
     // Lazada hard cap per item (~₱3,500)
     if (platform === 'lazada' && config.lazadaMaxCommissionCap) {
-      commissionFee = Math.min(commissionFee, config.lazadaMaxCommissionCap)
+      commissionFee = Math.min(commissionFee, config.lazadaMaxCommissionCap * qty)
     }
   }
 
   // ── Platform Shipping ────────────────────────────────────────────────
-  let shippingFee = sellingPrice * (config.platformShippingPercent / 100)
+  let shippingPercent = config.platformShippingPercent
+  if (platform === 'shopee' && options.sellerTier === 'mall') {
+    shippingPercent = 4.48
+  }
+  let shippingFee = totalSellingPrice * (shippingPercent / 100)
   if (config.platformShippingCap) {
+    // Shipping fee capped ONCE per order block
     shippingFee = Math.min(shippingFee, config.platformShippingCap)
   }
 
-  // ── Payment Processing ───────────────────────────────────────────────
-  const paymentProcessing = sellingPrice * (config.paymentProcessingPercent / 100)
+  // ── Payment Processing & BNPL ────────────────────────────────────────
+  const buyerCheckoutSubtotal = Math.max(0, totalSellingPrice - voucherDeduction)
+  const paymentProcessing = buyerCheckoutSubtotal * (config.paymentProcessingPercent / 100)
+  
+  let bnplSurcharge = 0
+  if (options.usesPayLater && config.spayLaterPercent) {
+    bnplSurcharge = buyerCheckoutSubtotal * (config.spayLaterPercent / 100)
+  }
 
   // ── Fixed Per-Order Fee ──────────────────────────────────────────────
-  const fixedOrderFee = config.fixedOrderFee
+  let fixedOrderFee = 0
+  if (platform === 'shopee' && options.exceeds50Orders === false) {
+    fixedOrderFee = 0
+  } else {
+    // Applied exactly ONCE per full order array calculation block
+    fixedOrderFee = config.fixedOrderFee || 0
+  }
 
   // ── Marketing / Campaign Fee ─────────────────────────────────────────
   let marketingFee = 0
-  const marketingRate = options.isSpikeDaySale
+  const baseRate = options.isSpikeDaySale
     ? config.marketingProgram.spikeDayPercent
     : config.marketingProgram.percent
-  const maxCap = config.marketingProgram.maxCapPerItem
+  const maxCap = config.marketingProgram.maxCapPerItem * qty
 
   if (platform === 'shopee') {
-    const hasMdv = options.hasMdvCampaign
-    const hasLiveXtra = options.hasLiveXtra
+    const hasFss = options.hasFss
+    const hasCcb = options.hasCcb
 
-    if (hasMdv || hasLiveXtra) {
-      // Primary program: full spike-aware rate, capped per item
-      const primaryFee = Math.min(sellingPrice * (marketingRate / 100), maxCap)
-
-      if (hasMdv && hasLiveXtra && config.stackedProgramDiscount) {
-        // Stacked: secondary program applies at (rate - stackedProgramDiscount), also capped
-        const stackedRate = Math.max(0, marketingRate - config.stackedProgramDiscount)
-        const secondaryFee = Math.min(sellingPrice * (stackedRate / 100), maxCap)
+    if (hasFss || hasCcb) {
+      const primaryFee = Math.min(totalSellingPrice * (baseRate / 100), maxCap)
+      if (hasFss && hasCcb && config.stackedProgramDiscount) {
+        const stackedRate = Math.max(0, baseRate - config.stackedProgramDiscount)
+        const secondaryFee = Math.min(totalSellingPrice * (stackedRate / 100), maxCap)
         marketingFee = primaryFee + secondaryFee
       } else {
         marketingFee = primaryFee
       }
     }
-  } else if (options.hasMdvCampaign || options.hasLiveXtra) {
-    // Non-Shopee: generic campaign toggle (uses platform's own rate + cap)
-    marketingFee = Math.min(sellingPrice * (marketingRate / 100), maxCap)
+  } else if (platform === 'lazada' || platform === 'tiktok') {
+    if (options.hasFss || options.hasCcb) {
+       marketingFee = Math.min(totalSellingPrice * (baseRate / 100), maxCap)
+    }
+  }
+
+  // ── Lazada Specific Campaign Deductions ──────────────────────────────
+  let edlpDeduction = 0
+  let coinsDeduction = 0
+  let lazadaOrderProcessingFee = 0
+  if (platform === 'lazada') {
+    lazadaOrderProcessingFee = 5.0
+    if (options.hasEdlp && config.lazadaEdlpPercent) {
+      edlpDeduction = totalSellingPrice * (config.lazadaEdlpPercent / 100)
+    }
+    if (options.hasCoinsProgram && config.lazadaCoinsPercent) {
+      coinsDeduction = totalSellingPrice * (config.lazadaCoinsPercent / 100)
+    }
+  }
+
+  // ── TikTok Specific Fees ─────────────────────────────────────────────
+  let tiktokOrderProcessingFee = 0
+  let tiktokSellerGrowthFee = 0
+  if (platform === 'tiktok') {
+    tiktokOrderProcessingFee = 3.0
+    if (category === 'fashion') {
+      tiktokSellerGrowthFee = totalSellingPrice * 0.015
+    }
   }
 
   // ── Pre-BIR Subtotal ─────────────────────────────────────────────────
-  const preBirFees = commissionFee + shippingFee + paymentProcessing + fixedOrderFee + marketingFee
+  const preBirFees = commissionFee + shippingFee + paymentProcessing + bnplSurcharge + fixedOrderFee + marketingFee + edlpDeduction + coinsDeduction + tiktokSellerGrowthFee
 
-  // ── BIR Withholding Tax (on remittance after all platform fees) ──────
-  // Correct order of operations: tax is on what seller actually receives
-  const remittanceAfterFees = Math.max(0, sellingPrice - preBirFees)
+  // ── BIR Withholding Tax (0.5% on Gross Remittance Baseline) ──────────
+  const grossRemittanceBaseline = buyerCheckoutSubtotal
   const birTaxFee = options.isBirTaxApplicable
-    ? remittanceAfterFees * (config.birTaxPercent / 100)
+    ? grossRemittanceBaseline * (config.birTaxPercent / 100)
     : 0
 
   // ── Final Totals ─────────────────────────────────────────────────────
-  const totalFees = preBirFees + birTaxFee
-  // Voucher: seller absorbs the discount, subtracted from net payout
-  const netProfit = sellingPrice - costPrice - totalFees - voucherDeduction
-  const profitMarginPercent = sellingPrice > 0 ? (netProfit / sellingPrice) * 100 : 0
+  const totalPlatformFees = preBirFees + birTaxFee
+  
+  // True Net Profit = Gross Revenue - Total Platform Fees (includes BIR) - Total Product Cost - Total External Costs - Total Vouchers
+  const netProfit = totalSellingPrice - totalPlatformFees - totalCostPrice - externalCost - voucherDeduction
+  
+  const profitMarginPercent = totalSellingPrice > 0 ? (netProfit / totalSellingPrice) * 100 : 0
 
   return {
-    costPrice,
-    sellingPrice,
-    totalFees,
+    costPrice: totalCostPrice,
+    sellingPrice: totalSellingPrice,
+    totalFees: totalPlatformFees,
     netProfit,
     profitMarginPercent,
     commissionPercent,
@@ -155,10 +224,17 @@ export function calculateProfit(
       commission: commissionFee,
       shipping: shippingFee,
       paymentProcessing,
+      bnplSurcharge,
       fixedOrderFee,
       marketing: marketingFee,
+      edlpDeduction,
+      coinsDeduction,
       birTax: birTaxFee,
       voucherDeduction,
+      externalCost,
+      tiktokOrderProcessingFee,
+      tiktokSellerGrowthFee,
+      lazadaOrderProcessingFee,
     },
   }
 }

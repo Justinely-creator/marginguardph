@@ -1,104 +1,133 @@
 'use client'
 
-import { getSupabaseBrowserClient } from '@/lib/supabase-client'
 import { useState } from 'react'
-
-type AuthTab = 'login' | 'signup'
+import { supabase } from '@/lib/supabase'
+import { X, Loader2 } from 'lucide-react'
 
 interface AuthModalProps {
-  open: boolean
-  onClose: () => void
+  onClose?: () => void
 }
 
-export function AuthModal({ open, onClose }: AuthModalProps) {
-  const [activeTab, setActiveTab] = useState<AuthTab>('login')
+export function AuthModal({ onClose }: AuthModalProps) {
+  const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
 
-  if (!open) return null
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    setError(null)
+    setMessage(null)
 
-  const handleSubmit = async () => {
     try {
-      setSubmitting(true)
-      setError(null)
-      setSuccess(null)
-      const supabase = getSupabaseBrowserClient()
-
-      if (activeTab === 'login') {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-        if (signInError) throw signInError
-        setSuccess('Naka-login ka na. Pwede mo na i-unlock ang Maramihan.')
-        onClose()
-        return
+      if (activeTab === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+        })
+        if (error) throw error
+        setMessage('Registration successful! Please check your email to verify your account, or you can now log in.')
+        setActiveTab('login')
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+        if (error) throw error
+        if (onClose) onClose()
       }
-
-      const { error: signUpError } = await supabase.auth.signUp({ email, password })
-      if (signUpError) throw signUpError
-      setSuccess('Account created. Check your inbox if confirmation is required.')
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'May error sa authentication.'
-      setError(message)
+    } catch (err: any) {
+      setError(err.message || 'An error occurred')
     } finally {
-      setSubmitting(false)
+      setLoading(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-bold text-foreground">I-unlock ang Maramihan (CSV Bulk)</h3>
-          <button onClick={onClose} className="text-sm text-muted-foreground hover:text-foreground">
-            Isara
-          </button>
-        </div>
-
-        <div className="mb-4 grid grid-cols-2 rounded-lg border border-border p-1">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+      <div className="w-full max-w-md bg-card rounded-xl shadow-2xl border border-border overflow-hidden">
+        {/* Header Options */}
+        <div className="flex border-b border-border">
           <button
-            onClick={() => setActiveTab('login')}
-            className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'login' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
+            onClick={() => { setActiveTab('login'); setError(null); setMessage(null); }}
+            className={`flex-1 py-4 text-sm font-medium transition-colors ${
+              activeTab === 'login' ? 'text-primary border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Mag-login
+            Login
           </button>
           <button
-            onClick={() => setActiveTab('signup')}
-            className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'signup' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
+            onClick={() => { setActiveTab('signup'); setError(null); setMessage(null); }}
+            className={`flex-1 py-4 text-sm font-medium transition-colors ${
+              activeTab === 'signup' ? 'text-primary border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Gumawa ng Account
+            Sign Up
           </button>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="px-4 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
-        <div className="space-y-3">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-          />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-          />
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          {success && <p className="text-xs text-emerald-400">{success}</p>}
-          <button
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-          >
-            {submitting ? 'Nagpoproseso...' : activeTab === 'login' ? 'Mag-login' : 'Gumawa ng Account'}
-          </button>
+        <div className="p-6">
+          <h2 className="text-xl font-bold mb-6 text-foreground">
+            {activeTab === 'login' ? 'Welcome Back' : 'Create an Account'}
+          </h2>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full bg-background border border-border rounded-lg px-4 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
+                placeholder="juan@example.com"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                className="w-full bg-background border border-border rounded-lg px-4 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
+                placeholder="••••••••"
+              />
+            </div>
+
+            {error && (
+              <div className="text-sm text-red-500 bg-red-500/10 border border-red-500/20 rounded-md p-3">
+                {error}
+              </div>
+            )}
+            
+            {message && (
+              <div className="text-sm text-green-500 bg-green-500/10 border border-green-500/20 rounded-md p-3">
+                {message}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-primary text-primary-foreground font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (activeTab === 'login' ? 'Login' : 'Sign Up')}
+            </button>
+          </form>
         </div>
       </div>
     </div>

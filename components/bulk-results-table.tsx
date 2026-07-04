@@ -1,6 +1,6 @@
 'use client'
 
-import { type PlatformType, type CategoryType, type PlatformFeeConfig, categoryLabels } from '@/config/fees'
+import { type PlatformType, type CategoryType, type PlatformFeeConfig, categoryLabels, platformFees } from '@/config/fees'
 import { type CalculationOptions, calculateProfit } from '@/lib/calculations'
 import { formatPhpCurrency } from '@/lib/currency'
 import { Trash2, Download } from 'lucide-react'
@@ -34,28 +34,47 @@ export function BulkResultsTable({
 }: BulkResultsTableProps) {
   if (items.length === 0) return null
 
-  // Calculate results for each item on a per-unit basis, then scale by quantity
+  // The core calculation engine now handles quantity and order boundaries natively.
   const results = items.map(item => {
-    const unitResult = calculateProfit(platform, item.costPrice, item.sellingPrice, options, item.category, customFees)
     const qty = item.quantity || 1
+    const orderResult = calculateProfit(
+      platform, 
+      item.costPrice, 
+      item.sellingPrice, 
+      { ...options, quantity: qty }, 
+      item.category, 
+      customFees
+    )
+    
+    // Isolate fixed fee from the row-level totals in bulk mode.
+    const fixedFee = orderResult.fees.fixedOrderFee || 0
+    const cleanTotalFees = orderResult.totalFees - fixedFee
+    const cleanNetProfit = orderResult.netProfit + fixedFee
+    const cleanMargin = orderResult.sellingPrice > 0 ? (cleanNetProfit / orderResult.sellingPrice) * 100 : 0
+
     return {
       ...item,
       result: {
-        ...unitResult,
-        totalFees: unitResult.totalFees * qty,
-        netProfit: unitResult.netProfit * qty,
-        fees: {
-          commission: unitResult.fees.commission * qty,
-          shipping: unitResult.fees.shipping * qty,
-          paymentProcessing: unitResult.fees.paymentProcessing * qty,
-          fixedOrderFee: unitResult.fees.fixedOrderFee * qty,
-          marketing: unitResult.fees.marketing * qty,
-          birTax: unitResult.fees.birTax * qty,
-          voucherDeduction: unitResult.fees.voucherDeduction * qty,
-        }
+        ...orderResult,
+        totalFees: cleanTotalFees,
+        netProfit: cleanNetProfit,
+        profitMarginPercent: cleanMargin,
       }
     }
   })
+
+  // Calculate batch summaries with fixed fee applied exactly once
+  const config = customFees?.[platform] ?? platformFees[platform]
+  let flatFeeToApply = 0
+  if (platform === 'shopee') {
+    flatFeeToApply = options.exceeds50Orders ? (config.fixedOrderFee || 0) : 0
+  } else {
+    flatFeeToApply = config.fixedOrderFee || 0
+  }
+
+  const totalRevenue = results.reduce((acc, row) => acc + (row.sellingPrice * row.quantity), 0)
+  const totalFees = results.reduce((acc, row) => acc + row.result.totalFees, 0) + flatFeeToApply
+  const totalNetProfit = results.reduce((acc, row) => acc + row.result.netProfit, 0) - flatFeeToApply
 
   const getMarginColor = (margin: number, isPanicking: boolean) => {
     if (isPanicking || margin < 0) return 'text-red-600 bg-red-50 border-red-200 animate-pulse'
@@ -188,9 +207,7 @@ export function BulkResultsTable({
     document.body.removeChild(link)
   }
 
-  const totalRevenue = results.reduce((acc, row) => acc + (row.sellingPrice * row.quantity), 0)
-  const totalFees = results.reduce((acc, row) => acc + row.result.totalFees, 0)
-  const totalNetProfit = results.reduce((acc, row) => acc + row.result.netProfit, 0)
+
 
   return (
     <div className="space-y-4">
@@ -217,18 +234,18 @@ export function BulkResultsTable({
       </div>
 
       {/* Batch Aggregates */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-2">
-        <div className="bg-card border border-border p-4 rounded-xl shadow-sm">
-          <p className="text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wider">Total Revenue</p>
-          <p className="text-xl font-black text-foreground">{formatPhpCurrency(totalRevenue)}</p>
+      <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+          <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Revenue</p>
+          <p className="text-base sm:text-lg font-black text-foreground">{formatPhpCurrency(totalRevenue)}</p>
         </div>
-        <div className="bg-card border border-border p-4 rounded-xl shadow-sm">
-          <p className="text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wider">Total Fees</p>
-          <p className="text-xl font-black text-destructive">-{formatPhpCurrency(totalFees)}</p>
+        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+          <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Fees</p>
+          <p className="text-base sm:text-lg font-black text-destructive">-{formatPhpCurrency(totalFees)}</p>
         </div>
-        <div className="bg-card border border-border p-4 rounded-xl shadow-sm">
-          <p className="text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wider">Total Net Profit</p>
-          <p className={`text-xl font-black ${totalNetProfit >= 0 ? 'text-emerald-500' : 'text-red-500 animate-pulse'}`}>
+        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+          <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Net Profit</p>
+          <p className={`text-base sm:text-lg font-black ${totalNetProfit >= 0 ? 'text-emerald-500' : 'text-red-500 animate-pulse'}`}>
             {totalNetProfit >= 0 ? '+' : ''}{formatPhpCurrency(totalNetProfit)}
           </p>
         </div>

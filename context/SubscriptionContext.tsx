@@ -1,172 +1,111 @@
 'use client'
 
-import { submitGcashPaymentAction } from '@/app/actions/subscription'
-import { getSupabaseBrowserClient } from '@/lib/supabase-client'
-import type { User } from '@supabase/supabase-js'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { User } from '@supabase/supabase-js'
+import { supabase } from '@/lib/supabase'
 
-interface SubscriptionContextValue {
+interface SubscriptionContextType {
   user: User | null
   isPremium: boolean
   loading: boolean
-  submitGcashPayment: (refNum: string) => Promise<void>
-  refreshSubscription: () => Promise<void>
+  submitGcashPayment: (refNum: string) => Promise<{ success: boolean; error?: string }>
 }
 
-const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined)
-
-async function loadProfilePremium(userId: string): Promise<boolean> {
-  try {
-    const supabase = getSupabaseBrowserClient()
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('is_premium')
-      .eq('id', userId)
-      .single<{ is_premium: boolean }>()
-
-    if (error) {
-      return false
-    }
-
-    return Boolean(data?.is_premium)
-  } catch {
-    return false
-  }
-}
+const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined)
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [isPremium, setIsPremium] = useState(false)
-  const [loading, setLoading] = useState(true)
-
-  const refreshSubscription = useCallback(async () => {
-    try {
-      const supabase = getSupabaseBrowserClient()
-      const {
-        data: { user: currentUser },
-      } = await supabase.auth.getUser()
-
-      setUser(currentUser)
-
-      if (!currentUser) {
-        setIsPremium(false)
-        return
-      }
-
-      const premium = await loadProfilePremium(currentUser.id)
-      setIsPremium(premium)
-    } catch {
-      setUser(null)
-      setIsPremium(false)
-    }
-  }, [])
+  const [isPremium, setIsPremium] = useState<boolean>(false)
+  const [loading, setLoading] = useState<boolean>(true)
 
   useEffect(() => {
-    let isMounted = true
-
-    const bootstrap = async () => {
+    // Check active session
+    const checkUser = async () => {
       try {
-        const supabase = getSupabaseBrowserClient()
-        const {
-          data: { session },
-        } = await supabase.auth.getSession()
-
-        if (!isMounted) return
-
-        const sessionUser = session?.user ?? null
-        setUser(sessionUser)
-
-        if (sessionUser) {
-          const premium = await loadProfilePremium(sessionUser.id)
-          if (isMounted) {
-            setIsPremium(premium)
-          }
+        const { data: { session } } = await supabase.auth.getSession()
+        if (session?.user) {
+          setUser(session.user)
+          await fetchProfile(session.user.id)
         } else {
-          setIsPremium(false)
-        }
-      } catch {
-        if (isMounted) {
-          setUser(null)
-          setIsPremium(false)
-        }
-      } finally {
-        if (isMounted) {
           setLoading(false)
         }
+      } catch (error) {
+        console.error('Error fetching session:', error)
+        setLoading(false)
       }
     }
 
-    bootstrap()
+    checkUser()
 
-    let cleanup = () => {}
-
-    try {
-      const supabase = getSupabaseBrowserClient()
-      const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-        const nextUser = session?.user ?? null
-        setUser(nextUser)
-        if (!nextUser) {
-          setIsPremium(false)
-          setLoading(false)
-          return
-        }
-
-        setLoading(true)
-        const premium = await loadProfilePremium(nextUser.id)
-        setIsPremium(premium)
-        setLoading(false)
-      })
-
-      cleanup = () => authListener.subscription.unsubscribe()
-    } catch {
-      if (isMounted) {
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user) {
+        setUser(session.user)
+        await fetchProfile(session.user.id)
+      } else {
         setUser(null)
         setIsPremium(false)
+        setLoading(false)
       }
-      cleanup = () => {}
-    }
+    })
 
     return () => {
-      isMounted = false
-      cleanup()
+      subscription.unsubscribe()
     }
   }, [])
 
-  const submitGcashPayment = useCallback(async (refNum: string) => {
-    const supabase = getSupabaseBrowserClient()
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
+  const fetchProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('is_premium')
+        .eq('id', userId)
+        .single()
 
-    if (!session?.access_token) {
-      throw new Error('Kailangan munang mag-login.')
+      if (error) {
+        if (error.code !== 'PGRST116') {
+          console.error('Error fetching profile:', error.message || error)
+        }
+      } else if (data) {
+        setIsPremium(data.is_premium || false)
+      }
+    } catch (error) {
+      console.error('Error in fetchProfile:', error)
+    } finally {
+      setLoading(false)
     }
-
-    await submitGcashPaymentAction({
-      refNum,
-      accessToken: session.access_token,
-    })
-  }, [])
-
-  const value = useMemo(
-    () => ({
-      user,
-      isPremium,
-      loading,
-      submitGcashPayment,
-      refreshSubscription,
-    }),
-    [isPremium, loading, refreshSubscription, submitGcashPayment, user]
-  )
-
-  return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>
-}
-
-export function useSubscription() {
-  const context = useContext(SubscriptionContext)
-  if (!context) {
-    throw new Error('useSubscription must be used within SubscriptionProvider')
   }
 
+  const submitGcashPayment = useCallback(async (refNum: string) => {
+    if (!user) return { success: false, error: 'Not authenticated' }
+    if (!refNum || refNum.trim() === '') return { success: false, error: 'Reference number is required' }
+
+    try {
+      const { error } = await supabase
+        .from('payment_submissions')
+        .insert([{ user_id: user.id, reference_number: refNum.trim() }])
+
+      if (error) {
+        console.error('Payment submission error:', error)
+        return { success: false, error: error.message }
+      }
+      return { success: true }
+    } catch (error: any) {
+      return { success: false, error: error.message || 'An error occurred' }
+    }
+  }, [user])
+
+  return (
+    <SubscriptionContext.Provider value={{ user, isPremium, loading, submitGcashPayment }}>
+      {children}
+    </SubscriptionContext.Provider>
+  )
+}
+
+export const useSubscription = () => {
+  const context = useContext(SubscriptionContext)
+  if (context === undefined) {
+    throw new Error('useSubscription must be used within a SubscriptionProvider')
+  }
   return context
 }

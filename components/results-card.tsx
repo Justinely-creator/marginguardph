@@ -15,29 +15,21 @@ export function ResultsCard({
   category,
 }: ResultsCardProps) {
   const getColorScheme = (margin: number) => {
-    if (margin >= 20) {
+    if (margin >= 0) {
       return {
-        bg: 'bg-emerald-50',
-        border: 'border-emerald-200',
-        badge: 'bg-emerald-500 text-white',
-        text: 'text-emerald-900',
-        value: 'text-emerald-600',
-      }
-    } else if (margin >= 10) {
-      return {
-        bg: 'bg-amber-50',
-        border: 'border-amber-200',
-        badge: 'bg-amber-500 text-white',
-        text: 'text-amber-900',
-        value: 'text-amber-600',
+        bg: 'bg-zinc-900 border border-zinc-800',
+        border: 'border-zinc-800',
+        badge: 'bg-zinc-800 text-zinc-300 border border-zinc-700',
+        text: 'text-zinc-400',
+        value: 'text-zinc-50',
       }
     } else {
       return {
-        bg: 'bg-red-50',
-        border: 'border-red-200',
-        badge: 'bg-red-500 text-white',
-        text: 'text-red-900',
-        value: 'text-red-600',
+        bg: 'bg-red-950/10 border border-red-900/30',
+        border: 'border-red-900/30',
+        badge: 'bg-red-900/40 text-red-200 border border-red-800/30',
+        text: 'text-red-300',
+        value: 'text-red-500',
       }
     }
   }
@@ -45,23 +37,25 @@ export function ResultsCard({
   const getPlatformGlow = () => {
     switch (platform) {
       case 'shopee':
-        return 'shadow-[0_0_20px_rgba(249,115,22,0.3)] border-2 border-orange-300'
+        return 'shadow-[0_0_20px_rgba(249,115,22,0.15)] border border-orange-500/20 bg-orange-950/5 backdrop-blur-sm'
       case 'lazada':
-        return 'shadow-[0_0_20px_rgba(99,102,241,0.3)] border-2 border-blue-300'
+        return 'shadow-[0_0_20px_rgba(99,102,241,0.15)] border border-blue-500/20 bg-blue-950/5 backdrop-blur-sm'
       case 'tiktok':
-        return 'shadow-[0_0_20px_rgba(236,72,153,0.3)] border-2 border-pink-300'
+        return 'shadow-[0_0_20px_rgba(236,72,153,0.15)] border border-pink-500/20 bg-pink-950/5 backdrop-blur-sm'
       default:
-        return 'shadow-lg'
+        return 'shadow-lg border border-zinc-800 bg-zinc-900'
     }
   }
 
   const getStatusLabel = (margin: number) => {
     if (margin >= 20) {
-      return 'Magandang Tubo ✓'
+  return 'Magandang Tubo ✓'   // Healthy / Great Margin (>= 20%)
     } else if (margin >= 10) {
-      return 'Payat ang Tubo'
+      return 'Katamtamang Tubo'   // Decent / Moderate Margin (10% to 19.9%)
+    } else if (margin > 0) {
+      return 'Payat ang Tubo'     // Thin / Narrow Margin (0.1% to 9.9%) -> Triggers for your 7.2%!
     } else {
-      return 'May Pagkawalan'
+      return 'May Pagkawalan'     // True Financial Loss (<= 0%)
     }
   }
 

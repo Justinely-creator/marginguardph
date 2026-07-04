@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { InputForm } from './input-form'
 import { ResultsCard } from './results-card'
 import { PlatformSummaryGrid } from './platform-summary-grid'
-import { calculateProfit, type PlatformType, type CategoryType, type CalculationOptions } from '@/lib/calculations'
+import { calculateProfit, type PlatformType, type CategoryType, type CalculationOptions, type SellerTierType } from '@/lib/calculations'
 import { categoryLabels } from '@/config/fees'
 import { ModeSelector } from './mode-selector'
 import { CsvDropzone } from './csv-dropzone'
@@ -12,11 +12,12 @@ import { BulkResultsTable } from './bulk-results-table'
 import { parseXLSX, type ParsedCsvItem } from '@/lib/utils'
 import { usePlatformFees } from '@/hooks/usePlatformFees'
 import { SettingsModal } from './settings-modal'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { formatPhpCurrency } from '@/lib/currency'
 import { useSubscription } from '@/context/SubscriptionContext'
+import { supabase } from '@/lib/supabase'
 import { AuthModal } from './auth-modal'
-import { PremiumPaywallModal } from './premium-paywall-modal'
+import { PremiumModal } from './premium-modal'
 
 const getPlatformBreakdownGlow = (platform: PlatformType) => {
   switch (platform) {
@@ -28,13 +29,10 @@ const getPlatformBreakdownGlow = (platform: PlatformType) => {
 }
 
 export default function Calculator() {
-  const { user, isPremium, loading: subscriptionLoading, submitGcashPayment } = useSubscription()
-
+  const { user, isPremium, loading } = useSubscription()
   // ─── Platform & Mode ───────────────────────────────────────────────────────
   const [platform, setPlatform] = useState<PlatformType>('shopee')
   const [mode, setMode] = useState<'single' | 'bulk'>('single')
-  const [authModalOpen, setAuthModalOpen] = useState(false)
-  const [premiumModalOpen, setPremiumModalOpen] = useState(false)
 
   // ─── Bulk State ────────────────────────────────────────────────────────────
   const [bulkItems, setBulkItems] = useState<ParsedCsvItem[]>([])
@@ -45,17 +43,23 @@ export default function Calculator() {
   const [costPrice, setCostPrice] = useState('')
   const [sellingPrice, setSellingPrice] = useState('')
   const [sellerVoucher, setSellerVoucher] = useState('')
+  const [externalCost, setExternalCost] = useState('')
+  const [sellerTier, setSellerTier] = useState<SellerTierType>('marketplace')
+  const [usesPayLater, setUsesPayLater] = useState(false)
 
   // ─── Global toggles ────────────────────────────────────────────────────────
   const [isSpikeDaySale, setIsSpikeDaySale] = useState(false)
   const [isBirTaxApplicable, setIsBirTaxApplicable] = useState(false)
 
   // ─── Shopee-specific toggles ───────────────────────────────────────────────
-  const [hasMdvCampaign, setHasMdvCampaign] = useState(false)
-  const [hasLiveXtra, setHasLiveXtra] = useState(false)
+  const [hasFss, setHasFss] = useState(false)
+  const [hasCcb, setHasCcb] = useState(false)
+  const [exceeds50Orders, setExceeds50Orders] = useState(false)
 
   // ─── Lazada-specific toggles ───────────────────────────────────────────────
   const [isLazadaSpa, setIsLazadaSpa] = useState(false)
+  const [hasEdlp, setHasEdlp] = useState(false)
+  const [hasCoinsProgram, setHasCoinsProgram] = useState(false)
 
   // ─── TikTok-specific toggles ───────────────────────────────────────────────
   const [isBxpSeller, setIsBxpSeller] = useState(false)
@@ -66,20 +70,32 @@ export default function Calculator() {
   // ─── Platform change handler — flushes all stale platform toggles ──────────
   const handlePlatformChange = (newPlatform: PlatformType) => {
     setPlatform(newPlatform)
-    setHasMdvCampaign(false)
-    setHasLiveXtra(false)
+    setHasFss(false)
+    setHasCcb(false)
     setIsLazadaSpa(false)
+    setHasEdlp(false)
+    setHasCoinsProgram(false)
     setIsBxpSeller(false)
+    if (newPlatform !== 'shopee' && sellerTier === 'preferred') {
+      setSellerTier('marketplace')
+    }
   }
 
   // ─── Unified options object (inherited by bulk table too) ──────────────────
   const calculationOptions: CalculationOptions = {
+    quantity: 1, // Will be overridden in bulk
+    sellerTier,
+    usesPayLater,
     isSpikeDaySale,
     isBirTaxApplicable,
     sellerVoucher: parseFloat(sellerVoucher) || 0,
-    hasMdvCampaign,
-    hasLiveXtra,
+    externalCost: parseFloat(externalCost) || 0,
+    exceeds50Orders,
+    hasFss,
+    hasCcb,
     isLazadaSpa,
+    hasEdlp,
+    hasCoinsProgram,
     isBxpSeller,
   }
 
@@ -89,6 +105,7 @@ export default function Calculator() {
     costNum = parseFloat(costPrice) || 0
     sellingNum = parseFloat(sellingPrice) || 0
   } else {
+    // For bulk mode overview calculation (optional), although we render aggregates down below
     costNum = bulkItems.reduce((acc, item) => acc + item.costPrice, 0)
     sellingNum = bulkItems.reduce((acc, item) => acc + item.sellingPrice, 0)
   }
@@ -100,46 +117,8 @@ export default function Calculator() {
       : null
 
   // ─── Handlers ──────────────────────────────────────────────────────────────
-  const openAccessGate = () => {
-    if (!user) {
-      setAuthModalOpen(true)
-      return
-    }
-
-    if (!isPremium) {
-      setPremiumModalOpen(true)
-    }
-  }
-
-  const handleModeChange = (nextMode: 'single' | 'bulk') => {
-    if (nextMode === 'single') {
-      setMode('single')
-      return
-    }
-
-    if (subscriptionLoading) {
-      return
-    }
-    if (!user) {
-      openAccessGate()
-      return
-    }
-
-    if (!isPremium) {
-      setMode('bulk')
-      setPremiumModalOpen(true)
-      return
-    }
-
-    setMode('bulk')
-  }
-
   const handleFileUpload = async (file: File) => {
-    if (!user || !isPremium) {
-      openAccessGate()
-      return
-    }
-
+    if (!isPremium) return
     try {
       const items = await parseXLSX(file)
       setBulkItems(items)
@@ -148,16 +127,20 @@ export default function Calculator() {
     }
   }
 
-  useEffect(() => {
-    if (mode === 'bulk' && !subscriptionLoading && !user) {
-      setMode('single')
-    }
-  }, [mode, subscriptionLoading, user])
-
   const handleItemCategoryChange = (index: number, newCategory: CategoryType) => {
     setBulkItems(prev => prev.map((item, i) =>
       i === index ? { ...item, category: newCategory } : item
     ))
+  }
+
+  const [showAuthModal, setShowAuthModal] = useState(false)
+
+  const handleModeChange = (newMode: 'single' | 'bulk') => {
+    if (newMode === 'bulk' && !user) {
+      setShowAuthModal(true)
+      return
+    }
+    setMode(newMode)
   }
 
   const handleItemUpdate = (index: number, field: 'costPrice' | 'sellingPrice' | 'quantity', value: number) => {
@@ -176,7 +159,22 @@ export default function Calculator() {
       <div className="px-4 py-6 sm:py-8 sm:px-6 md:px-8">
         <div className="mx-auto w-full max-w-7xl relative">
           {/* Settings button — top-right */}
-          <div className="flex justify-end mb-4 sm:mb-0 sm:absolute sm:right-0 sm:top-0 z-10">
+          <div className="flex justify-end mb-4 sm:mb-0 sm:absolute sm:right-0 sm:top-0 z-10 flex-wrap items-center gap-2">
+            {user ? (
+              <button
+                onClick={() => supabase.auth.signOut()}
+                className="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 rounded-md"
+              >
+                Logout
+              </button>
+            ) : (
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2 rounded-md"
+              >
+                Login / Sign Up
+              </button>
+            )}
             <SettingsModal
               fees={customFees}
               isCustomized={isCustomized}
@@ -201,7 +199,7 @@ export default function Calculator() {
 
       {/* Main Content */}
       <div className="flex-1 px-4 pb-12 sm:px-6 md:px-8">
-        <div className="mx-auto w-full max-w-7xl">
+        <div className="mx-auto w-full max-w-7xl relative">
           <ModeSelector mode={mode} onModeChange={handleModeChange} />
 
           {/* Platform Summary Grid */}
@@ -210,6 +208,7 @@ export default function Calculator() {
             sellingPrice={sellingNum}
             selectedPlatform={platform}
             onPlatformSelect={handlePlatformChange}
+            options={calculationOptions}
           />
 
           {mode === 'single' ? (
@@ -229,17 +228,29 @@ export default function Calculator() {
                     onSellingPriceChange={setSellingPrice}
                     sellerVoucher={sellerVoucher}
                     onSellerVoucherChange={setSellerVoucher}
+                    externalCost={externalCost}
+                    onExternalCostChange={setExternalCost}
                     platform={platform}
+                    sellerTier={sellerTier}
+                    onSellerTierChange={setSellerTier}
+                    usesPayLater={usesPayLater}
+                    onUsesPayLaterChange={setUsesPayLater}
                     isSpikeDaySale={isSpikeDaySale}
                     onSpikeDaySaleChange={setIsSpikeDaySale}
                     isBirTaxApplicable={isBirTaxApplicable}
                     onBirTaxChange={setIsBirTaxApplicable}
-                    hasMdvCampaign={hasMdvCampaign}
-                    onMdvChange={setHasMdvCampaign}
-                    hasLiveXtra={hasLiveXtra}
-                    onLiveXtraChange={setHasLiveXtra}
+                    hasFss={hasFss}
+                    onFssChange={setHasFss}
+                    hasCcb={hasCcb}
+                    onCcbChange={setHasCcb}
+                    exceeds50Orders={exceeds50Orders}
+                    onExceeds50OrdersChange={setExceeds50Orders}
                     isLazadaSpa={isLazadaSpa}
                     onLazadaSpaChange={setIsLazadaSpa}
+                    hasEdlp={hasEdlp}
+                    onEdlpChange={setHasEdlp}
+                    hasCoinsProgram={hasCoinsProgram}
+                    onCoinsProgramChange={setHasCoinsProgram}
                     isBxpSeller={isBxpSeller}
                     onBxpChange={setIsBxpSeller}
                   />
@@ -294,7 +305,10 @@ export default function Calculator() {
                         <div className="space-y-2 pl-4 border-l-2 border-border">
                           <div className="flex justify-between items-center">
                             <span className="text-sm text-foreground">
-                              Commission ({categoryLabels[category]} — {result.commissionPercent.toFixed(2)}%)
+                              {platform === 'lazada' && isLazadaSpa
+                                ? `Commission (SPA Promo+ Service Fee — ${result.commissionPercent.toFixed(2)}%)`
+                                : `Commission (${categoryLabels[category]} — ${result.commissionPercent.toFixed(2)}%)`
+                              }
                             </span>
                             <span className="text-sm font-semibold text-foreground">{formatPhpCurrency(result.fees.commission)}</span>
                           </div>
@@ -306,9 +320,19 @@ export default function Calculator() {
                             <span className="text-sm text-foreground">Payment Processing</span>
                             <span className="text-sm font-semibold text-foreground">{formatPhpCurrency(result.fees.paymentProcessing)}</span>
                           </div>
-                          {result.fees.fixedOrderFee > 0 && (
+                          {result.fees.bnplSurcharge > 0 && (
                             <div className="flex justify-between items-center">
-                              <span className="text-sm text-foreground">Fixed Per-Order Fee</span>
+                              <span className="text-sm text-blue-400">
+                                {platform === 'tiktok' ? 'TikTok PayLater Surcharge' : 'BNPL Surcharge (SPayLater / LazPayLater)'}
+                              </span>
+                              <span className="text-sm font-semibold text-blue-400">{formatPhpCurrency(result.fees.bnplSurcharge)}</span>
+                            </div>
+                          )}
+                           {result.fees.fixedOrderFee > 0 && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-foreground">
+                                {platform === 'shopee' ? 'Fixed Per-Order Fee' : 'Order Processing Fee'}
+                              </span>
                               <span className="text-sm font-semibold text-foreground">{formatPhpCurrency(result.fees.fixedOrderFee)}</span>
                             </div>
                           )}
@@ -316,14 +340,32 @@ export default function Calculator() {
                             <div className="flex justify-between items-center text-amber-500">
                               <span className="text-sm">
                                 Campaign Fee{isSpikeDaySale ? ' (Spike Day)' : ''}
-                                {hasMdvCampaign && hasLiveXtra && platform === 'shopee' ? ' (MDV + Live Xtra)' : ''}
+                                {hasFss && hasCcb && platform === 'shopee' ? ' (FSS + CCB Stacked)' : ''}
                               </span>
                               <span className="text-sm font-semibold">{formatPhpCurrency(result.fees.marketing)}</span>
                             </div>
                           )}
+                          {result.fees.edlpDeduction > 0 && (
+                            <div className="flex justify-between items-center text-amber-500">
+                              <span className="text-sm">EDLP Fee (Lazada)</span>
+                              <span className="text-sm font-semibold">{formatPhpCurrency(result.fees.edlpDeduction)}</span>
+                            </div>
+                          )}
+                          {result.fees.coinsDeduction > 0 && (
+                            <div className="flex justify-between items-center text-amber-500">
+                              <span className="text-sm">Coins Program Fee (Lazada)</span>
+                              <span className="text-sm font-semibold">{formatPhpCurrency(result.fees.coinsDeduction)}</span>
+                            </div>
+                          )}
+                          {platform === 'tiktok' && result.fees.tiktokSellerGrowthFee !== undefined && result.fees.tiktokSellerGrowthFee > 0 && (
+                            <div className="flex justify-between items-center text-foreground">
+                              <span className="text-sm">Seller Growth Fee (TikTok)</span>
+                              <span className="text-sm font-semibold">{formatPhpCurrency(result.fees.tiktokSellerGrowthFee)}</span>
+                            </div>
+                          )}
                           {result.fees.birTax > 0 && (
                             <div className="flex justify-between items-center text-red-400">
-                              <span className="text-sm">BIR Withholding Tax (on remittance)</span>
+                              <span className="text-sm">BIR Withholding Tax (on gross baseline)</span>
                               <span className="text-sm font-semibold">{formatPhpCurrency(result.fees.birTax)}</span>
                             </div>
                           )}
@@ -331,14 +373,21 @@ export default function Calculator() {
                       </div>
 
                       {result.fees.voucherDeduction > 0 && (
-                        <div className="flex justify-between items-center text-amber-400">
+                        <div className="flex justify-between items-center text-amber-400 border-t border-border pt-3.5">
                           <span className="text-sm font-medium">Seller-Funded Voucher / Discount</span>
                           <span className="text-sm font-semibold">-{formatPhpCurrency(result.fees.voucherDeduction)}</span>
                         </div>
                       )}
 
+                      {result.fees.externalCost > 0 && (
+                        <div className="flex justify-between items-center text-red-400 border-t border-border pt-3.5">
+                          <span className="text-sm font-medium">External Cost / Ads Spend</span>
+                          <span className="text-sm font-semibold">-{formatPhpCurrency(result.fees.externalCost)}</span>
+                        </div>
+                      )}
+
                       <div className={`border-t border-border pt-4 flex justify-between items-center ${result.isPanicking ? 'bg-red-950/30 -mx-2 px-2 rounded-lg' : ''}`}>
-                        <span className="text-base font-bold text-foreground">Netong Tubo</span>
+                        <span className="text-base font-bold text-foreground">True Net Profit</span>
                         <span className={`text-3xl font-black ${result.isPanicking ? 'text-red-500' : 'text-primary'}`}>
                           {formatPhpCurrency(result.netProfit)}
                         </span>
@@ -350,35 +399,7 @@ export default function Calculator() {
             </>
           ) : (
             <div className="space-y-6">
-              {!user && (
-                <div className="rounded-xl border border-primary/40 bg-primary/5 p-5 text-center">
-                  <p className="text-sm font-semibold text-foreground">
-                    Kailangan munang mag-login o gumawa ng account para ma-access ang Maramihan (CSV Bulk).
-                  </p>
-                  <button
-                    onClick={() => setAuthModalOpen(true)}
-                    className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                  >
-                    Mag-login / Gumawa ng Account
-                  </button>
-                </div>
-              )}
-
-              {user && !isPremium && (
-                <div className="rounded-xl border border-primary/40 bg-primary/5 p-5 text-center">
-                  <p className="text-sm font-semibold text-foreground">
-                    Premium feature ang Maramihan (CSV Bulk). Isang Produkto ay mananatiling 100% libre.
-                  </p>
-                  <button
-                    onClick={() => setPremiumModalOpen(true)}
-                    className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                  >
-                    I-unlock ang Premium
-                  </button>
-                </div>
-              )}
-
-              {!user || !isPremium ? null : bulkItems.length === 0 ? (
+              {bulkItems.length === 0 ? (
                 <CsvDropzone onFileSelected={handleFileUpload} />
               ) : (
                 <>
@@ -417,7 +438,7 @@ export default function Calculator() {
                             Gross Annual Sales Exceed ₱500,000
                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
-                            Enables 0.5% BIR withholding tax on remittance after fees
+                            Enables 0.5% BIR withholding tax on gross selling price baseline.
                           </p>
                         </div>
                       </label>
@@ -427,16 +448,16 @@ export default function Calculator() {
                           <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
                             <input
                               type="checkbox"
-                              checked={hasMdvCampaign}
-                              onChange={(e) => setHasMdvCampaign(e.target.checked)}
+                              checked={hasFss}
+                              onChange={(e) => setHasFss(e.target.checked)}
                               className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
                             />
                             <div>
-                              <p className={`text-sm font-semibold ${hasMdvCampaign ? 'text-orange-500' : 'text-foreground'}`}>
-                                Mega Discount Voucher (MDV)
+                              <p className={`text-sm font-semibold ${hasFss ? 'text-orange-500' : 'text-foreground'}`}>
+                                Free Shipping Special (FSS)
                               </p>
                               <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
-                                Adds MDV program fee to commission deductions
+                                Adds FSS program fee to commission deductions
                               </p>
                             </div>
                           </label>
@@ -444,16 +465,32 @@ export default function Calculator() {
                           <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
                             <input
                               type="checkbox"
-                              checked={hasLiveXtra}
-                              onChange={(e) => setHasLiveXtra(e.target.checked)}
+                              checked={hasCcb}
+                              onChange={(e) => setHasCcb(e.target.checked)}
                               className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
                             />
                             <div>
-                              <p className={`text-sm font-semibold ${hasLiveXtra ? 'text-orange-500' : 'text-foreground'}`}>
-                                Live Xtra / Coins Cashback
+                              <p className={`text-sm font-semibold ${hasCcb ? 'text-orange-500' : 'text-foreground'}`}>
+                                Coins Cashback (CCB)
                               </p>
                               <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
-                                Stacks with MDV at discounted secondary rate
+                                Stacks with FSS at discounted rate
+                              </p>
+                            </div>
+                          </label>
+                          <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={exceeds50Orders}
+                              onChange={(e) => setExceeds50Orders(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
+                            />
+                            <div>
+                              <p className={`text-sm font-semibold ${exceeds50Orders ? 'text-orange-500' : 'text-foreground'}`}>
+                                ✨ Achieved 50+ Orders This Month
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                                Applies the ₱5.00 fixed per-order fee across all loaded products.
                               </p>
                             </div>
                           </label>
@@ -461,22 +498,58 @@ export default function Calculator() {
                       )}
 
                       {platform === 'lazada' && (
-                        <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors col-span-1 sm:col-span-2">
-                          <input
-                            type="checkbox"
-                            checked={isLazadaSpa}
-                            onChange={(e) => setIsLazadaSpa(e.target.checked)}
-                            className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
-                          />
-                          <div>
-                            <p className={`text-sm font-semibold ${isLazadaSpa ? 'text-indigo-400' : 'text-foreground'}`}>
-                              Lazada SPA (Promo+) Participant
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
-                              Overrides standard commission with a flat 4.0% SPA service fee
-                            </p>
-                          </div>
-                        </label>
+                        <>
+                          <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={isLazadaSpa}
+                              onChange={(e) => setIsLazadaSpa(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
+                            />
+                            <div>
+                              <p className={`text-sm font-semibold ${isLazadaSpa ? 'text-indigo-400' : 'text-foreground'}`}>
+                                Lazada SPA (Promo+) Participant
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                                Overrides standard commission with a flat 4.0% SPA service fee
+                              </p>
+                            </div>
+                          </label>
+
+                          <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={hasEdlp}
+                              onChange={(e) => setHasEdlp(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
+                            />
+                            <div>
+                              <p className={`text-sm font-semibold ${hasEdlp ? 'text-indigo-400' : 'text-foreground'}`}>
+                                Everyday Low Price (EDLP)
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                                Applies Lazada multi-channel campaign participation fee (2.0%).
+                              </p>
+                            </div>
+                          </label>
+
+                          <label className="flex items-start gap-3 cursor-pointer select-none p-3 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={hasCoinsProgram}
+                              onChange={(e) => setHasCoinsProgram(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
+                            />
+                            <div>
+                              <p className={`text-sm font-semibold ${hasCoinsProgram ? 'text-indigo-400' : 'text-foreground'}`}>
+                                Lazada Coins Program
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                                Applies standard platform item-level coin discount deductions (2.0%).
+                              </p>
+                            </div>
+                          </label>
+                        </>
                       )}
 
                       {platform === 'tiktok' && (
@@ -525,12 +598,8 @@ export default function Calculator() {
         </div>
       </div>
 
-      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
-      <PremiumPaywallModal
-        open={premiumModalOpen}
-        onClose={() => setPremiumModalOpen(false)}
-        onSubmitPayment={submitGcashPayment}
-      />
+      {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
+      {(mode === 'bulk' && user && !isPremium && !loading) && <PremiumModal onClose={() => setMode('single')} />}
     </div>
   )
 }
