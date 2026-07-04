@@ -105,7 +105,7 @@ export function PremiumModal({ onClose }: PremiumModalProps) {
             <span className="text-3xl font-black text-primary">₱149</span>
             <span className="text-foreground font-semibold ml-2">Pro Lifetime Pass</span>
             <p className="text-xs text-primary/80 mt-1 font-medium tracking-wide">
-              (Isang bayad lang, walang monthly fees. TAAS PRESYO PAGKATAPOS NG BETA!)
+              (Isang bayad lang, walang monthly fees.)
             </p>
           </div>
 
