@@ -3,8 +3,11 @@
 import { useState } from 'react'
 import { type CategoryType, type PlatformType, categoryLabels } from '@/config/fees'
 import { type SellerTierType } from '@/lib/calculations'
+import { Info } from 'lucide-react'
 
 interface InputFormProps {
+  isBulkMode?: boolean
+
   // Product fields
   itemName: string
   onItemNameChange: (value: string) => void
@@ -68,23 +71,40 @@ function Toggle({
   onChange: (v: boolean) => void
   accentColor?: string
 }) {
+  const [showInfo, setShowInfo] = useState(false)
+
   return (
-    <label
-      htmlFor={id}
-      className="flex items-start gap-3 cursor-pointer select-none p-2.5 sm:p-4 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border transition-colors"
-    >
+    <div className="flex items-start gap-3 p-2.5 sm:p-3 rounded-lg bg-muted/20 border border-border/60 transition-colors">
       <input
         id={id}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0"
+        className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary bg-background flex-shrink-0 cursor-pointer"
       />
-      <div>
-        <p className={`text-sm font-semibold ${checked ? accentColor : 'text-foreground'}`}>{label}</p>
-        {subLabel && <p className="text-xs text-muted-foreground mt-0.5 leading-tight">{subLabel}</p>}
+      <div className="flex-1">
+        <div className="flex items-center justify-between">
+          <label htmlFor={id} className={`text-sm font-semibold select-none cursor-pointer flex-1 ${checked ? accentColor : 'text-foreground'}`}>
+            {label}
+          </label>
+          {subLabel && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                setShowInfo(!showInfo)
+              }}
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {subLabel && showInfo && (
+          <p className="text-[11px] text-muted-foreground mt-1.5 leading-tight pr-6">{subLabel}</p>
+        )}
       </div>
-    </label>
+    </div>
   )
 }
 
@@ -107,6 +127,7 @@ export function InputForm({
   hasEdlp, onEdlpChange,
   hasCoinsProgram, onCoinsProgramChange,
   isBxpSeller, onBxpChange,
+  isBulkMode = false,
 }: InputFormProps) {
   const [showAdvanced, setShowAdvanced] = useState(false)
 
@@ -115,44 +136,47 @@ export function InputForm({
     : 'Store Vouchers / Discounts (₱)'
 
   return (
-    <div className="space-y-4 rounded-xl bg-card p-6 shadow-sm border border-border">
+    <div className="space-y-3 rounded-2xl bg-card p-5 shadow-sm border border-border">
 
-      {/* Item Name */}
-      <div className="space-y-1">
-        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
-          Pangalan ng Produkto
-        </label>
-        <input
-          type="text"
-          placeholder="e.g., T-shirt, Phone Case"
-          value={itemName}
-          onChange={(e) => onItemNameChange(e.target.value)}
-          className="w-full px-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
-        />
-      </div>
+      {!isBulkMode && (
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+            Pangalan ng Produkto
+          </label>
+          <input
+            type="text"
+            placeholder="e.g., T-shirt, Phone Case"
+            value={itemName}
+            onChange={(e) => onItemNameChange(e.target.value)}
+            className="w-full px-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Kategorya */}
-        <div className="space-y-1 relative w-full">
-          <label htmlFor="input-form-category" className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
-            Kategorya
-          </label>
-          <div className="relative w-full">
-            <select
-              id="input-form-category"
-              value={category}
-              onChange={(e) => onCategoryChange(e.target.value as CategoryType)}
-              className="w-full px-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border text-foreground focus:border-primary focus:outline-none transition-colors cursor-pointer"
-            >
-              {(Object.entries(categoryLabels) as [CategoryType, string][]).map(([slug, label]) => (
-                <option key={slug} value={slug}>{label}</option>
-              ))}
-            </select>
+        {!isBulkMode && (
+          <div className="space-y-1 relative w-full">
+            <label htmlFor="input-form-category" className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+              Kategorya
+            </label>
+            <div className="relative w-full">
+              <select
+                id="input-form-category"
+                value={category}
+                onChange={(e) => onCategoryChange(e.target.value as CategoryType)}
+                className="w-full px-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border text-foreground focus:border-primary focus:outline-none transition-colors cursor-pointer"
+              >
+                {(Object.entries(categoryLabels) as [CategoryType, string][]).map(([slug, label]) => (
+                  <option key={slug} value={slug}>{label}</option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Seller Tier */}
-        <div className="space-y-1 relative w-full">
+        <div className={`space-y-1 relative ${isBulkMode ? 'w-full sm:col-span-2' : 'w-full'}`}>
           <label htmlFor="input-form-seller-tier" className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
             Seller Tier
           </label>
@@ -173,86 +197,90 @@ export function InputForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 w-full">
-        {/* Cost Price */}
-        <div className="space-y-1">
-          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
-            Presyong Gastos (PHP)
-          </label>
-          <div className="relative flex items-center">
-            <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
-            <input
-              type="number"
-              placeholder="0.00"
-              value={costPrice}
-              onChange={(e) => onCostPriceChange(e.target.value)}
-              className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
-              min="0"
-              step="0.01"
-            />
-          </div>
-        </div>
+      {!isBulkMode && (
+        <>
+          <div className="grid grid-cols-2 gap-3 w-full">
+            {/* Cost Price */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                Presyong Gastos (PHP)
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={costPrice}
+                  onChange={(e) => onCostPriceChange(e.target.value)}
+                  className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+            </div>
 
-        {/* Selling Price */}
-        <div className="space-y-1">
-          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
-            Presyong Benta (PHP)
-          </label>
-          <div className="relative flex items-center">
-            <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
-            <input
-              type="number"
-              placeholder="0.00"
-              value={sellingPrice}
-              onChange={(e) => onSellingPriceChange(e.target.value)}
-              className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
-              min="0"
-              step="0.01"
-            />
+            {/* Selling Price */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                Presyong Benta (PHP)
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute left-0 text-lg font-bold text-primary">₱</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={sellingPrice}
+                  onChange={(e) => onSellingPriceChange(e.target.value)}
+                  className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3 w-full">
-        {/* Seller-Funded Voucher */}
-        <div className="space-y-1">
-          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider leading-tight">
-            {voucherLabel}
-          </label>
-          <div className="relative flex items-center">
-            <span className="absolute left-0 text-lg font-bold text-amber-500">₱</span>
-            <input
-              type="number"
-              placeholder="0.00"
-              value={sellerVoucher}
-              onChange={(e) => onSellerVoucherChange(e.target.value)}
-              className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
-              min="0"
-              step="0.01"
-            />
-          </div>
-        </div>
+          <div className="grid grid-cols-2 gap-3 w-full">
+            {/* Seller-Funded Voucher */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider leading-tight">
+                {voucherLabel}
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute left-0 text-lg font-bold text-amber-500">₱</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={sellerVoucher}
+                  onChange={(e) => onSellerVoucherChange(e.target.value)}
+                  className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+            </div>
 
-        {/* External Costs */}
-        <div className="space-y-1">
-          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider leading-tight">
-            External Cost / Ads Spend (₱)
-          </label>
-          <div className="relative flex items-center">
-            <span className="absolute left-0 text-lg font-bold text-red-500">₱</span>
-            <input
-              type="number"
-              placeholder="0.00"
-              value={externalCost}
-              onChange={(e) => onExternalCostChange(e.target.value)}
-              className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
-              min="0"
-              step="0.01"
-            />
+            {/* External Costs */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider leading-tight">
+                External Cost / Ads Spend (₱)
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute left-0 text-lg font-bold text-red-500">₱</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={externalCost}
+                  onChange={(e) => onExternalCostChange(e.target.value)}
+                  className="w-full pl-7 pr-4 py-2.5 text-sm font-medium bg-card border-b-2 border-border focus:border-primary focus:outline-none transition-colors placeholder:text-muted-foreground"
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground">Ang vouchers at external costs ay direktang ibinabawas sa iyong net profit calculation.</p>
+          <p className="text-xs text-muted-foreground">Ang vouchers at external costs ay direktang ibinabawas sa iyong net profit calculation.</p>
+        </>
+      )}
 
       {/* Collapsible Accordion for Advanced Options */}
       <div className="border-t border-border pt-3">

@@ -57,7 +57,12 @@ export function parseXLSX(file: File): Promise<ParsedCsvItem[]> {
         const items: ParsedCsvItem[] = []
 
         rows.forEach((row) => {
-          // Accept both Tagalog and English column headers
+          const cleanNumber = (val: any): number => {
+            if (val === undefined || val === null) return 0
+            const cleaned = String(val).replace(/[^\d.-]/g, '')
+            return parseFloat(cleaned) || 0
+          }
+
           const rawItemName =
             row['Pangalan ng Produkto'] ?? row['Pangalan'] ?? row['Item Name'] ?? ''
           const rawCostPrice =
@@ -70,10 +75,10 @@ export function parseXLSX(file: File): Promise<ParsedCsvItem[]> {
             row['Dami'] ?? row['Quantity'] ?? row['Qty'] ?? 1
 
           const itemName = String(rawItemName).trim()
-          const costPrice = parseFloat(String(rawCostPrice)) || 0
-          const sellingPrice = parseFloat(String(rawSellingPrice)) || 0
+          const costPrice = cleanNumber(rawCostPrice)
+          const sellingPrice = cleanNumber(rawSellingPrice)
           const category = normalizeCategory(String(rawCategory))
-          let quantity = parseInt(String(rawQuantity), 10)
+          let quantity = parseInt(String(rawQuantity).replace(/[^\d]/g, ''), 10)
           if (isNaN(quantity) || quantity <= 0) {
             quantity = 1
           }

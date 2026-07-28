@@ -13,7 +13,7 @@ export interface CalculationResult {
   netProfit: number
   profitMarginPercent: number
   commissionPercent: number
-  isPanicking: boolean  // true when netProfit < 0
+  isPanicking: boolean
   fees: {
     commission: number
     shipping: number
@@ -26,6 +26,7 @@ export interface CalculationResult {
     birTax: number
     voucherDeduction: number
     externalCost: number
+    shopeeGrowthSupportFee?: number   // NEW: Mandatory May 2026
     tiktokOrderProcessingFee?: number
     tiktokSellerGrowthFee?: number
     lazadaOrderProcessingFee?: number
@@ -165,10 +166,14 @@ export function calculateProfit(
         marketingFee = primaryFee
       }
     }
-  } else if (platform === 'lazada' || platform === 'tiktok') {
-    if (options.hasFss || options.hasCcb) {
-       marketingFee = Math.min(totalSellingPrice * (baseRate / 100), maxCap)
-    }
+  } else if (platform === 'lazada') {
+    // Currently no explicit Free Shipping Max toggle for Lazada in the UI.
+    // If added later, it should use its own `hasLazadaFsMax` option instead of `hasFss`.
+    marketingFee = 0
+  } else if (platform === 'tiktok') {
+    // Currently no explicit Free Shipping Program toggle for TikTok in the UI.
+    // If added later, it should use its own `hasTiktokFsp` option instead of `hasFss`.
+    marketingFee = 0
   }
 
   // ── Lazada Specific Campaign Deductions ──────────────────────────────
@@ -195,8 +200,17 @@ export function calculateProfit(
     }
   }
 
+  // ── Shopee Seller Growth Support Fee (NEW: mandatory May 11, 2026) ──
+  // Approx 1.0%–1.5% per completed order; category-specific.
+  // New sellers exempt for first 90 days. Using floor estimate of 1.0%.
+  // CCB (Coins Cashback) is now FREE as of May 2026 — removed from deductions.
+  let shopeeGrowthSupportFee = 0
+  if (platform === 'shopee' && config.shopeeGrowthSupportFeePercent) {
+    shopeeGrowthSupportFee = totalSellingPrice * (config.shopeeGrowthSupportFeePercent / 100)
+  }
+
   // ── Pre-BIR Subtotal ─────────────────────────────────────────────────
-  const preBirFees = commissionFee + shippingFee + paymentProcessing + bnplSurcharge + fixedOrderFee + marketingFee + edlpDeduction + coinsDeduction + tiktokSellerGrowthFee
+  const preBirFees = commissionFee + shippingFee + paymentProcessing + bnplSurcharge + fixedOrderFee + marketingFee + edlpDeduction + coinsDeduction + tiktokSellerGrowthFee + shopeeGrowthSupportFee
 
   // ── BIR Withholding Tax (0.5% on Gross Remittance Baseline) ──────────
   const grossRemittanceBaseline = buyerCheckoutSubtotal
@@ -232,6 +246,7 @@ export function calculateProfit(
       birTax: birTaxFee,
       voucherDeduction,
       externalCost,
+      shopeeGrowthSupportFee,
       tiktokOrderProcessingFee,
       tiktokSellerGrowthFee,
       lazadaOrderProcessingFee,

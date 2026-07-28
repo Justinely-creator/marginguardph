@@ -64,11 +64,11 @@ export function PremiumModal({ onClose }: PremiumModalProps) {
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-border bg-muted/30">
           <div>
-            <h2 className="text-2xl font-bold text-foreground">Upgrade to Pro</h2>
-            <p className="text-sm text-muted-foreground mt-1">Unlock Bulk (Multiple Products) processing.</p>
+            <h2 className="text-2xl font-bold font-heading text-foreground">Upgrade to Pro</h2>
+            <p className="text-xs text-muted-foreground mt-1">Unlock Bulk (Multiple Products) processing.</p>
           </div>
           {onClose && (
-            <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted">
+            <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted cursor-pointer">
               <X className="w-5 h-5" />
             </button>
           )}
@@ -78,33 +78,36 @@ export function PremiumModal({ onClose }: PremiumModalProps) {
           {/* Value Props */}
           <div className="space-y-4 mb-8">
             <div className="flex items-start gap-3">
-              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-green-500" /></div>
+              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-emerald-400" /></div>
               <div>
-                <h4 className="font-medium text-foreground">Unlimited Batch File Loads</h4>
-                <p className="text-sm text-muted-foreground">Process thousands of SKUs in one go.</p>
+                <h4 className="font-semibold text-foreground text-sm">Unlock Bulk (Multiple Products) processing</h4>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-green-500" /></div>
+              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-emerald-400" /></div>
               <div>
-                <h4 className="font-medium text-foreground">Sandbox Inline Column Updates</h4>
-                <p className="text-sm text-muted-foreground">Edit Dami, Gastos, Benta interactively.</p>
+                <h4 className="font-semibold text-foreground text-sm">Unlimited Batch File Loads — Process thousands of SKUs in one go</h4>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-green-500" /></div>
+              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-emerald-400" /></div>
               <div>
-                <h4 className="font-medium text-foreground">Clean Multi-Tab Excel (.xlsx) Downloads</h4>
-                <p className="text-sm text-muted-foreground">Export premium dashboard summaries.</p>
+                <h4 className="font-semibold text-foreground text-sm">Sandbox Inline Column Updates — Edit Dami, Gastos, Benta interactively</h4>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <div className="mt-1 bg-green-500/20 p-1 rounded-full"><Check className="w-4 h-4 text-emerald-400" /></div>
+              <div>
+                <h4 className="font-semibold text-foreground text-sm">Clean Multi-Tab Excel (.xlsx) Downloads — Export premium dashboard summaries</h4>
               </div>
             </div>
           </div>
 
           {/* Price Callout */}
-          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 mb-6 text-center">
-            <span className="text-3xl font-black text-primary">₱149</span>
-            <span className="text-foreground font-semibold ml-2">Pro Lifetime Pass</span>
-            <p className="text-xs text-primary/80 mt-1 font-medium tracking-wide">
+          <div className="bg-secondary border border-border/80 rounded-xl p-4 mb-6 text-center">
+            <span className="text-3xl font-bold font-heading text-primary font-mono">₱149</span>
+            <span className="text-foreground font-semibold ml-2 text-sm">&mdash; Pro Lifetime Pass</span>
+            <p className="text-xs text-muted-foreground mt-1">
               (Isang bayad lang, walang monthly fees.)
             </p>
           </div>

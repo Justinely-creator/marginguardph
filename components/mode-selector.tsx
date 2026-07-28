@@ -9,28 +9,31 @@ interface ModeSelectorProps {
 
 export function ModeSelector({ mode, onModeChange }: ModeSelectorProps) {
   return (
-    <div className="flex justify-center mb-8">
-      <ToggleGroup
-        type="single"
-        value={mode}
-        onValueChange={(value) => value && onModeChange(value as Mode)}
-        className="bg-muted/30 border border-border rounded-lg p-1"
-      >
-        <ToggleGroupItem
-          value="single"
-          aria-label="Single Item"
-          className="rounded-md px-4 py-2 text-sm font-semibold data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+    <div className="flex justify-center mb-4">
+      <div className="inline-flex bg-card border border-border rounded-xl p-1 gap-1">
+        <button
+          type="button"
+          onClick={() => onModeChange('single')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            mode === 'single'
+              ? 'bg-secondary text-foreground border border-border/60 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
           Isang Produkto
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="bulk"
-          aria-label="Bulk CSV"
-          className="rounded-md px-4 py-2 text-sm font-semibold data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+        </button>
+        <button
+          type="button"
+          onClick={() => onModeChange('bulk')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            mode === 'bulk'
+              ? 'bg-secondary text-foreground border border-border/60 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
           Maramihan
-        </ToggleGroupItem>
-      </ToggleGroup>
+        </button>
+      </div>
     </div>
   )
 }

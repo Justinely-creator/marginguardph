@@ -235,15 +235,15 @@ export function BulkResultsTable({
 
       {/* Batch Aggregates */}
       <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
-        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+        <div className="bg-card border border-border p-3 rounded-2xl shadow-sm">
           <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Revenue</p>
           <p className="text-base sm:text-lg font-black text-foreground">{formatPhpCurrency(totalRevenue)}</p>
         </div>
-        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+        <div className="bg-card border border-border p-3 rounded-2xl shadow-sm">
           <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Fees</p>
           <p className="text-base sm:text-lg font-black text-destructive">-{formatPhpCurrency(totalFees)}</p>
         </div>
-        <div className="bg-card border border-border p-3 rounded-xl shadow-sm">
+        <div className="bg-card border border-border p-3 rounded-2xl shadow-sm">
           <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mb-0.5 uppercase tracking-wider">Total Net Profit</p>
           <p className={`text-base sm:text-lg font-black ${totalNetProfit >= 0 ? 'text-emerald-500' : 'text-red-500 animate-pulse'}`}>
             {totalNetProfit >= 0 ? '+' : ''}{formatPhpCurrency(totalNetProfit)}
@@ -252,7 +252,7 @@ export function BulkResultsTable({
       </div>
 
       {/* Table grid */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-xs md:text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-xs uppercase">
